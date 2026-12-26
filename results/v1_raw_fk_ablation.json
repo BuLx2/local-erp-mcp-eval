@@ -1,0 +1,35 @@
+{
+  "experiment": "v1_naive_foreign_key_mcp_baseline",
+  "description": "Measured baseline before MCP tool redesign (raw integer partner_id + unnormalized .tn TLD tokens + strict JSON array lines).",
+  "hardware": "NVIDIA GeForce GTX 1660 SUPER (6144 MiB VRAM, ~3.9 GiB free) + 16 GiB RAM",
+  "cases_tested": ["C01", "C06", "C11"],
+  "models": [
+    {
+      "model": "qwen2.5:3b",
+      "processor_split": "100% GPU (2.2 GB)",
+      "passed": 0,
+      "total": 3,
+      "avg_latency_s": 4.15,
+      "avg_tokens_per_sec": 73.3,
+      "observed_failures": [
+        "C01: Skipped search_partners and hallucinated partner_id=12345 on get_customer_dossier.",
+        "C06: Eagerly called create_draft_quotation(partner_id=12345, sku='SRK-25') without lookup.",
+        "C11: Emitted parallel tool calls search_partners('STE Équipement') + create_draft_quotation(partner_id=12345) in the same turn."
+      ]
+    },
+    {
+      "model": "llama3.1:8b",
+      "processor_split": "25% CPU / 75% GPU (5.6 GB)",
+      "passed": 0,
+      "total": 3,
+      "avg_latency_s": 73.33,
+      "avg_tokens_per_sec": 9.3,
+      "json_fallback_recoveries": 5,
+      "observed_failures": [
+        "C01: Guessed partner_id=12345 on turn 1, then drifted into raw JSON text with wrong argument key {'name': ...} instead of {'query': ...} for 5 turns.",
+        "C06: Called search_partners('stei-sfax.tn'), which tokenized '.tn' and falsely matched all 6 Tunisian companies, triggering a false MULTIPLE_PARTNERS_MATCH warning.",
+        "C11: Passed stringified JSON for `lines` and literal string 'search_partners' as `partner_id`."
+      ]
+    }
+  ]
+}
